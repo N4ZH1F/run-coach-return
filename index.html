@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Run Coach Bot</title>
+<style>
+  :root {
+    --bg: #f6f6f3;
+    --card: #ffffff;
+    --text: #1d1d1b;
+    --soft: #5c5c57;
+    --button: #2a6fdb;
+    --button-text: #ffffff;
+    --line: #e2e2dc;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151515;
+      --card: #1f1f1f;
+      --text: #ececea;
+      --soft: #a9a9a4;
+      --button: #4d8ef0;
+      --button-text: #0b0b0b;
+      --line: #333333;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 18px;
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  main {
+    width: 100%;
+    max-width: 420px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 28px 22px;
+    text-align: center;
+  }
+  h1 { font-size: 20px; margin: 0 0 12px; font-weight: 600; }
+  p { margin: 0 0 20px; }
+  .small { font-size: 15px; color: var(--soft); margin: 16px 0 0; }
+  .button {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    padding: 16px 20px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--button);
+    color: var(--button-text);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+  a.plain { color: var(--button); }
+  textarea {
+    width: 100%;
+    margin-top: 16px;
+    font: 14px ui-monospace, Menlo, monospace;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px;
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Run Coach Bot</h1>
+  <p id="line">This page only finishes a Strava sign-in for Run Coach Bot. There is nothing else here.</p>
+  <a id="go" class="button" hidden>Back to Telegram</a>
+  <button id="copy" class="button" type="button" hidden>Copy the address</button>
+  <textarea id="address" rows="3" readonly hidden></textarea>
+  <p id="extra" class="small" hidden></p>
+</main>
+<script>
+const BOT = "atreides_run_bot";
+// The same rule as rcb/strava_return.py (PAYLOAD_PATTERN, MAX_PAYLOAD). tests/test_return_page.py checks it.
+const PAYLOAD_RULE = /^s(?:([0-3])_([A-Za-z0-9]{10,})|x)_([A-Za-z0-9_-]{8,})$/;
+const MAX_PAYLOAD = 64;
+const CHAT = "https://t.me/" + BOT;
+
+// 1 if Strava granted activity:read_all, plus 2 if it granted activity:write.
+function scopeFlag(scope) {
+  const granted = String(scope || "").split(/[\s,]+/);
+  return (granted.indexOf("activity:read_all") >= 0 ? 1 : 0) + (granted.indexOf("activity:write") >= 0 ? 2 : 0);
+}
+
+function fits(payload) {
+  return payload.length <= MAX_PAYLOAD && PAYLOAD_RULE.test(payload);
+}
+
+// After Authorize: "s<flag>_<code>_<state>", or null if it would not be valid.
+function makePayload(code, state, scope) {
+  const payload = "s" + scopeFlag(scope) + "_" + code + "_" + state;
+  return fits(payload) ? payload : null;
+}
+
+// After Cancel: "sx_<state>", or null if it would not be valid.
+function cancelPayload(state) {
+  const payload = "sx_" + state;
+  return fits(payload) ? payload : null;
+}
+
+function chatLink(payload) {
+  return payload ? CHAT + "?start=" + payload : CHAT;
+}
+
+function show(id, text) {
+  const element = document.getElementById(id);
+  if (text !== undefined) element.textContent = text;
+  element.hidden = false;
+  return element;
+}
+
+function main() {
+  const original = window.location.href;          // kept for the "copy the address" way, before it is cleaned
+  const fields = new URLSearchParams(window.location.search);
+  const code = fields.get("code");
+  const state = fields.get("state");
+  const scope = fields.get("scope");
+  const error = fields.get("error");
+  // The code should not stay in the address bar or in this page's history entry.
+  if (window.location.search || window.location.hash) {
+    try { history.replaceState(null, "", window.location.pathname); } catch (e) { /* keep going */ }
+  }
+  const line = document.getElementById("line");
+  const go = document.getElementById("go");
+
+  if (error) {
+    line.textContent = "It looks like you pressed Cancel on Strava's page.";
+    go.href = chatLink(state ? cancelPayload(state) : null);
+    go.hidden = false;
+    show("extra", "Tap the button to go back to Telegram, then press Start.");
+    return;
+  }
+  if (code && state) {
+    const payload = makePayload(code, state, scope);
+    if (payload) {
+      line.textContent = "Strava is done. One more tap: go back to Telegram and press Start.";
+      go.href = chatLink(payload);
+      go.hidden = false;
+      setTimeout(function () { window.location.href = go.href; }, 700);
+      return;
+    }
+    // Something about the address is unusual: keep the old way open (copy it and paste it to the bot).
+    line.textContent = "Strava is done, but I couldn't send you back by myself. Copy this page's address and paste it into the bot's chat.";
+    const box = show("address", original);
+    const copy = show("copy");
+    copy.addEventListener("click", function () {
+      const copied = function () { copy.textContent = "Copied"; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(original).then(copied, function () { box.select(); });
+      } else {
+        box.select();
+        try { if (document.execCommand("copy")) copied(); } catch (e) { /* the text is selected */ }
+      }
+    });
+    const extra = show("extra", "Then ");
+    const open = document.createElement("a");
+    open.className = "plain";
+    open.href = CHAT;
+    open.textContent = "open the bot's chat";
+    extra.appendChild(open);
+    extra.appendChild(document.createTextNode(" and paste it there."));
+    return;
+  }
+  // Nothing in the address: someone opened the page directly. The first line says it all.
+}
+
+if (typeof document !== "undefined") {
+  main();
+}
+</script>
+</body>
+</html>
