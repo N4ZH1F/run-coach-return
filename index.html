@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>Run Coach Bot</title>
+<title>Caladan Run Bot</title>
 <style>
   :root {
     --bg: #f6f6f3;
@@ -85,8 +85,8 @@
 </head>
 <body>
 <main>
-  <h1>Run Coach Bot</h1>
-  <p id="line">This page only finishes a Strava sign-in for Run Coach Bot. There is nothing else here.</p>
+  <h1>Caladan Run Bot</h1>
+  <p id="line">This page only finishes a Strava sign-in for Caladan Run Bot. There is nothing else here.</p>
   <a id="go" class="button" hidden>Back to Telegram</a>
   <button id="copy" class="button" type="button" hidden>Copy the address</button>
   <textarea id="address" rows="3" readonly hidden></textarea>
@@ -94,7 +94,7 @@
 </main>
 <script>
 const BOT = "atreides_run_bot";
-// The same rule as rcb/strava_return.py (PAYLOAD_PATTERN, MAX_PAYLOAD). tests/test_return_page.py checks it.
+// The same rule as crb/bot/strava_return.py (PAYLOAD_PATTERN, MAX_PAYLOAD). tests/scripts/test_return_page.py checks it.
 const PAYLOAD_RULE = /^s(?:([0-3])_([A-Za-z0-9]{10,})|x)_([A-Za-z0-9_-]{8,})$/;
 const MAX_PAYLOAD = 64;
 const CHAT = "https://t.me/" + BOT;
